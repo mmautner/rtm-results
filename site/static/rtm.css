@@ -54,11 +54,6 @@ header nav a { font-size: 16px; color: var(--text-2); text-decoration: none; }
 .rt-lede strong { font-weight: 600; }
 .rt-meta { font-size: 14px; color: var(--text-3); }
 
-.rt-dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 4px; }
-.rt-dl div { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0; }
-.rt-dl dt { font-size: 12px; color: var(--text-3); line-height: 1.3; }
-.rt-dl dd { font-size: 22px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-@media (max-width: 30rem) { .rt-dl { grid-template-columns: minmax(0, 1fr); } }
 
 .rt-controls { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .rt-seg, .rt-zoom { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -241,12 +241,7 @@ def index_page():
 <article class="rt">
   <span class="rt-eyebrow">Nov 3, 2026 general election · {e(COUNT_LINE)}</span>
   <h1>{e(title)}</h1>
-  <p class="rt-lede">The Regional Transit Measure passed with <strong>{f1(TP)}</strong> Yes across the five counties that voted on it, and won a majority in every one. San Francisco gave it the most support ({f1(C['San Francisco']['pct'])}); Santa Clara the least ({f1(C['Santa Clara']['pct'])}).</p>
-  <dl class="rt-dl">
-    <div><dt>Yes, five counties</dt><dd>{f1(TP)}</dd></div>
-    <div><dt>Yes – No</dt><dd>{n(TY)} – {n(TN)}</dd></div>
-    <div><dt>Cities voting Yes</dt><dd>{len(INC) - len(NO_CITIES)} of {len(INC)}</dd></div>
-  </dl>
+  <p class="rt-lede">The Regional Transit Measure passed with <strong>{f1(TP)}</strong> Yes ({n(TY)} to {n(TN)}) across the five counties that voted on it, and won a majority in every one. San Francisco gave it the most support ({f1(C['San Francisco']['pct'])}); Santa Clara the least ({f1(C['Santa Clara']['pct'])}). {len(INC) - len(NO_CITIES)} of {len(INC)} cities voted Yes.</p>
 
   <h2 id="precinct-map">Every precinct</h2>
   <p class="rt-meta">Tap or hover over a precinct for its vote counts. Santa Clara precinct shapes are approximate.</p>

@@ -114,6 +114,13 @@ region_frame(ax); county_labels(ax)
 legend(ax, "lower left", extra=[Patch(facecolor=EMPTY, edgecolor=EDGE, lw=.5, label="No votes cast"),
        Line2D([0], [0], color=FG, lw=1.3, label="County line")])
 save(fig, "map_region_precincts.png")
+# the same map with no text, for the link preview image (site/og/make_og.py)
+fig, ax = plt.subplots(figsize=(9.5, 11))
+for p in prec:
+    draw(ax, opened(p["land"], 120).simplify(70), facecolor=binof(p["pct"]), edgecolor=EDGE, lw=.12, zorder=2)
+for k, g in counties.items(): draw(ax, g.simplify(80), facecolor="none", edgecolor=FG, lw=1.3, zorder=4)
+ax.set_xlim(rb[0] - 2000, rb[2] + 2000); ax.set_ylim(rb[1] - 2000, rb[3] + 2000); ax.set_aspect("equal"); ax.axis("off")
+save(fig, "map_region_og.png")
 
 # ---------- 2. Region city map ----------
 fig, ax = plt.subplots(figsize=(9.5, 11))
