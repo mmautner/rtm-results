@@ -30,7 +30,7 @@ def binof(p):
     for lo, hi, c, l in BINS:
         if lo <= p < hi: return c
 def pct(y, n): return 100 * y / (y + n) if y + n else None
-halo = [pe.withStroke(linewidth=2.6, foreground="white")]
+halo = [pe.withStroke(linewidth=1.8, foreground="white")]
 def polys(g):
     out = []
     for geom in getattr(g, "geoms", [g]):
@@ -50,6 +50,7 @@ def legend(ax, loc, extra=(), title="RTM Yes share", **kw):
     lg = ax.legend(handles=h, loc=loc, frameon=True, framealpha=.96, edgecolor="#d5dadf", fontsize=8.5,
                    title=title, title_fontsize=9, borderpad=.8, **kw)
     lg._legend_box.align = "left"
+    lg.set_zorder(20)  # above the station markers
 def north(ax, x=.95, y=.975):
     ax.annotate("N", xy=(x, y), xytext=(x, y - .05), xycoords="axes fraction", textcoords="axes fraction",
                 ha="center", va="top", fontsize=9, color=MUTED, weight="bold",
@@ -94,6 +95,41 @@ cityv = collections.defaultdict(collections.Counter)
 for (c, n), v in agg.items():
     if n != "Unincorporated": cityv[n].update(v)
 
+tr = Transformer.from_crs("EPSG:4326", "EPSG:2227", always_xy=True)
+def stations():
+    """BART and Caltrain stations from OpenStreetMap (data/raw/transit/stations_osm.json, Overpass API, Nov 28 2026).
+    One point per system and station name; nodes of the same station within 400 m are averaged."""
+    raw = json.loads((FPath(R) / "data/raw/transit/stations_osm.json").read_text())["elements"]
+    groups = {}
+    for el in raw:
+        t = el["tags"]; nm = t.get("name", "").strip()
+        if not nm or "Transfer" in nm: continue
+        net = t.get("network", "") + " " + t.get("operator", "")
+        for sys_, key in (("BART", "BART"), ("Caltrain", "Caltrain")):
+            if key in net or (sys_ == "BART" and "Rapid Transit" in net) or (sys_ == "Caltrain" and "Peninsula Corridor" in net):
+                g = groups.setdefault((sys_, nm), [])
+                if not g or abs(g[0][0] - el["lon"]) + abs(g[0][1] - el["lat"]) < .006: g.append((el["lon"], el["lat"]))
+    feats = []
+    for (sys_, nm), pts in sorted(groups.items()):
+        lon = round(sum(p[0] for p in pts) / len(pts), 5); lat = round(sum(p[1] for p in pts) / len(pts), 5)
+        nm = nm.replace("San Francisco 4th & King Street", "San Francisco (4th & King)")
+        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": {"name": nm, "sys": sys_}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
+
+STATIONS = stations()
+json.dump(STATIONS, open(OUT + "stations.geojson", "w"), separators=(",", ":"))
+ST_COLOR = {"BART": "#111111", "Caltrain": "#d0262f"}
+ST_PTS = [(f["properties"]["sys"], f["properties"]["name"], tr.transform(*f["geometry"]["coordinates"])) for f in STATIONS["features"]]
+def draw_stations(ax, ms=3.2, mew=1.1, within=None):
+    from shapely.geometry import Point
+    for sys_, nm, (x, y) in ST_PTS:
+        if within is not None and not within.contains(Point(x, y)): continue
+        ax.plot(x, y, "o", ms=ms, mfc="white", mec=ST_COLOR[sys_], mew=mew, zorder=7)  # under the city labels, whose thin halo leaves the ring visible
+def station_handles(ms=6):
+    return [Line2D([0], [0], ls="", marker="o", ms=ms, mfc="white", mec=ST_COLOR[k], mew=1.6, label=f"{k} station") for k in ("BART", "Caltrain")]
+
 # ---------- 1. Region precinct map ----------
 rb = region.bounds; pad = 6000
 def region_frame(ax):
@@ -110,9 +146,9 @@ def county_labels(ax, with_pct=True):
 fig, ax = plt.subplots(figsize=(9.5, 11))
 for p in prec:
     draw(ax, opened(p["land"], 120).simplify(70), facecolor=binof(p["pct"]), edgecolor=EDGE, lw=.12, zorder=2)
-region_frame(ax); county_labels(ax)
+region_frame(ax); county_labels(ax); draw_stations(ax)
 legend(ax, "lower left", extra=[Patch(facecolor=EMPTY, edgecolor=EDGE, lw=.5, label="No votes cast"),
-       Line2D([0], [0], color=FG, lw=1.3, label="County line")])
+       Line2D([0], [0], color=FG, lw=1.3, label="County line"), *station_handles()])
 save(fig, "map_region_precincts.png")
 # the same map with no text, for the link preview image (site/og/make_og.py)
 fig, ax = plt.subplots(figsize=(9.5, 11))
@@ -134,7 +170,8 @@ BIG = [n for n in sorted(cityv, key=lambda n: -(cityv[n]["yes"] + cityv[n]["no"]
 for n in BIG:
     big = max(polys(place_geo[n]), key=lambda q: q.area); pt = big.representative_point()
     label(ax, pt.x, pt.y - (0 if n not in CLAB else 9000), f"{n}\n{pct(cityv[n]['yes'], cityv[n]['no']):.0f}%", fs=7.2)
-legend(ax, "lower left", extra=[Patch(facecolor="#f4f5f6", edgecolor="#a9b1b9", hatch="////", label="Unincorporated")])
+draw_stations(ax)
+legend(ax, "lower left", extra=[Patch(facecolor="#f4f5f6", edgecolor="#a9b1b9", hatch="////", label="Unincorporated"), *station_handles()])
 save(fig, "map_region_cities.png")
 
 # ---------- 3. Per-county precinct maps ----------
@@ -187,6 +224,8 @@ for cname, labs in LABELS.items():
     ax.set_xlim(win.bounds[0], win.bounds[2]); ax.set_ylim(win.bounds[1], win.bounds[3]); ax.set_aspect("equal"); ax.axis("off")
     extra = [Patch(facecolor=EMPTY, edgecolor=EDGE, lw=.5, label="No votes cast")]
     if cname != "San Francisco": extra.append(Line2D([0], [0], color=FG, lw=1.0, label="City limits"))
+    draw_stations(ax, ms=5.5 if cname == "San Francisco" else 4.6, mew=1.6, within=cg.buffer(1500))  # this county's stations only
+    extra += station_handles()
     if cname in ("San Francisco", "Contra Costa"): legend(ax, "center left", extra=extra, bbox_to_anchor=(1.0, .4))
     else: legend(ax, "lower left", extra=extra)
     mi = 1 if cname == "San Francisco" else 5

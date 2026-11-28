@@ -43,7 +43,7 @@
   js.src = "https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js";
   const fail = () => { el.innerHTML = '<p class="rt-meta" style="padding:12px">The map didn\'t load. County and city results are listed below.</p>'; };
   js.onerror = fail;
-  js.onload = () => Promise.all([get(el.dataset.precincts), get(el.dataset.cities), get(el.dataset.counties)]).then(([P, CI, CO]) => {
+  js.onload = () => Promise.all([get(el.dataset.precincts), get(el.dataset.cities), get(el.dataset.counties), get(el.dataset.stations)]).then(([P, CI, CO, ST]) => {
     let bbox = [180, 90, -180, -90];
     const walk = (c) => typeof c[0] === "number" ? (bbox = [Math.min(bbox[0], c[0]), Math.min(bbox[1], c[1]), Math.max(bbox[2], c[0]), Math.max(bbox[3], c[1])]) : c.forEach(walk);
     CO.features.forEach((f) => walk(f.geometry.coordinates));
@@ -57,6 +57,8 @@
     });
     if (new URLSearchParams(location.search).has("debug")) window.__rtmap = m;
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    // "show my location": the browser asks first; the position stays in the browser
+    m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false }, fitBoundsOptions: { maxZoom: 14 } }), "top-right");
     let layer = "p", hovered = null;
 
     const add = () => {
@@ -71,12 +73,26 @@
       for (const id of ["p", "c"]) {
         const vis = id === layer ? "visible" : "none";
         m.addLayer({ id: id + "-fill", type: "fill", source: id, layout: { visibility: vis },
-          paint: { "fill-color": fillColor(), "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.8] } }, firstLabel);
+          paint: { "fill-color": fillColor(),
+                   // solid at region scale; lighter at neighborhood scale so the streets underneath show through
+                   "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10, ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.82],
+                                    13, ["case", ["boolean", ["feature-state", "hover"], false], 0.75, 0.5]] } }, firstLabel);
         m.addLayer({ id: id + "-line", type: "line", source: id, layout: { visibility: vis },
           paint: { "line-color": isLight() ? "#26313b" : "#0d1013", "line-opacity": 0.45,
                    "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.5, id === "p" ? 0.4 : 0.8] } }, firstLabel);
       }
       m.addLayer({ id: "co-line", type: "line", source: "co", paint: { "line-color": cssVar("--text"), "line-width": 2, "line-opacity": 0.85 } }, firstLabel);
+      // BART and Caltrain stations, on top of everything (labels from zoom 10.5)
+      m.addSource("st", { type: "geojson", data: ST });
+      const sysColor = ["match", ["get", "sys"], "BART", cssVar("--st-bart"), cssVar("--st-cal")];
+      m.addLayer({ id: "st-dot", type: "circle", source: "st", paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12, 5, 15, 7],
+        "circle-color": "#ffffff", "circle-stroke-color": sysColor,
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 2.5] } });
+      m.addLayer({ id: "st-label", type: "symbol", source: "st", minzoom: 10.5, layout: {
+        "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12,
+        "text-offset": [0, 0.9], "text-anchor": "top", "text-optional": true },
+        paint: { "text-color": cssVar("--text"), "text-halo-color": cssVar("--bg"), "text-halo-width": 1.6 } });
     };
     m.on("load", add);
     // theme toggle: swap the basemap and re-add the data layers
@@ -103,8 +119,11 @@
     };
     btnP.addEventListener("click", () => switchTo("p"));
     btnC.addEventListener("click", () => switchTo("c"));
-    document.querySelectorAll("[data-county]").forEach((b) => b.addEventListener("click", () =>
-      m.fitBounds(b.dataset.county === "all" ? all : countyBounds[b.dataset.county], { padding: 16 })));
+    const sel = document.getElementById("rt-county");
+    if (sel) sel.addEventListener("change", () => {
+      m.fitBounds(sel.value === "all" ? all : countyBounds[sel.value], { padding: 16 });
+      if (window.rtTrack) window.rtTrack("county_zoom_selected", { county: sel.value });
+    });
   }).catch(fail);
   document.head.append(js);
 })();

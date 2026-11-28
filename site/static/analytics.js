@@ -9,7 +9,6 @@
   document.addEventListener("click", (ev) => {
     const el = ev.target.closest("a, button");
     if (!el) return;
-    if (el.dataset.county) { track("county_zoom_clicked", { county: el.dataset.county }); return; }
     if (el.id === "rt-show-p" || el.id === "rt-show-c") { track("layer_switched", { layer: el.id === "rt-show-p" ? "precincts" : "cities" }); return; }
     if (el.closest(".rt-fig")) { track("static_map_opened", { map: (el.getAttribute("href") || "").split("/").pop() }); return; }
     if (el.tagName !== "A") return;

@@ -40,7 +40,7 @@ MAPFILES = {"region_precincts": "map_region_precincts.png", "region_cities": "ma
 
 def version():
     h = hashlib.sha256()
-    for p in sorted([*(SITE / "static").iterdir(), BUILD / "pagedata.json", BUILD / "precincts.geojson", SITE / "config.json"]):
+    for p in sorted([*(SITE / "static").iterdir(), BUILD / "pagedata.json", BUILD / "precincts.geojson", BUILD / "stations.geojson", SITE / "config.json"]):
         h.update(p.read_bytes())
     return h.hexdigest()[:10]
 
@@ -156,7 +156,8 @@ def small_print():
 
 
 BINS = [("rt-k6", "70% or more"), ("rt-k5", "65–70%"), ("rt-k4", "60–65%"), ("rt-k3", "55–60%"), ("rt-k2", "50–55%"),
-        ("rt-k1", "45–50% (No)"), ("rt-k0", "Under 45% (No)"), ("rt-kx", "No votes cast")]
+        ("rt-k1", "45–50% (No)"), ("rt-k0", "Under 45% (No)"), ("rt-kx", "No votes cast"),
+        ("rt-st rt-st-bart", "BART station"), ("rt-st rt-st-cal", "Caltrain station")]
 
 
 def legend():
@@ -233,27 +234,27 @@ def county_section(k):
 def index_page():
     big = sorted([c for c in INC if c["yes"] + c["no"] >= 25000], key=lambda c: -c["pct"])
     uninc = sorted([c for c in CITIES if c.get("uninc")], key=lambda c: -c["pct"])
-    chips = "".join(f'<button type="button" class="rt-btn rt-btn-2" data-county="{k}">{k} <span>{f1(C[k]["pct"])}</span></button>' for k in ORDER)
+    opts = "".join(f'<option value="{k}">{k} ({f1(C[k]["pct"])})</option>' for k in ORDER)
     title = "How the Bay Area voted on Measure RTM"
     desc = (f"Precinct-by-precinct results of the 2026 Regional Transit Measure in San Francisco, San Mateo, Santa Clara, "
             f"Alameda and Contra Costa counties: {f1(TP)} Yes overall.")
     return head(title, desc, BASE, ("map.js", "table.js")) + f"""
 <article class="rt">
-  <span class="rt-eyebrow">Nov 3, 2026 general election · {e(COUNT_LINE)}</span>
+  <span class="rt-eyebrow">Nov 3, 2026 · {e(COUNT_LINE)}</span>
   <h1>{e(title)}</h1>
-  <p class="rt-lede">The Regional Transit Measure passed with <strong>{f1(TP)}</strong> Yes ({n(TY)} to {n(TN)}) across the five counties that voted on it, and won a majority in every one. San Francisco gave it the most support ({f1(C['San Francisco']['pct'])}); Santa Clara the least ({f1(C['Santa Clara']['pct'])}). {len(INC) - len(NO_CITIES)} of {len(INC)} cities voted Yes.</p>
+  <p class="rt-lede">It passed with <strong>{f1(TP)}</strong> Yes. Tap your neighborhood to see how it voted.</p>
 
-  <h2 id="precinct-map">Every precinct</h2>
-  <p class="rt-meta">Tap or hover over a precinct for its vote counts. Santa Clara precinct shapes are approximate.</p>
   <div class="rt-controls">
     <div class="rt-seg" role="group" aria-label="Show"><button type="button" class="rt-btn rt-btn-2" id="rt-show-p" aria-pressed="true">Precincts</button><button type="button" class="rt-btn rt-btn-2" id="rt-show-c" aria-pressed="false">Cities</button></div>
-    <div class="rt-zoom" role="group" aria-label="Zoom to a county">{chips}<button type="button" class="rt-btn rt-btn-2" data-county="all">All five</button></div>
+    <label class="rt-select"><span class="rt-vh">Zoom to</span><select id="rt-county"><option value="all">All five counties ({f1(TP)})</option>{opts}</select></label>
   </div>
-  <div id="rt-map" class="rt-map" role="region" aria-label="Map of RTM results by precinct" data-precincts="{BASE}data/precincts.json?v={VER}" data-cities="{BASE}data/cities.json?v={VER}" data-counties="{BASE}data/counties.json?v={VER}"></div>
+  <div id="rt-map" class="rt-map" role="region" aria-label="Map of RTM results by precinct" data-precincts="{BASE}data/precincts.json?v={VER}" data-cities="{BASE}data/cities.json?v={VER}" data-counties="{BASE}data/counties.json?v={VER}" data-stations="{BASE}data/stations.json?v={VER}"></div>
   <div id="rt-info" class="rt-info" role="status" aria-live="polite"><span class="rt-meta">Tap a precinct to see its results.</span></div>
   {legend()}
+  <p class="rt-meta">Santa Clara precinct shapes are approximate (<a href="{BASE}methodology/#santa-clara">why</a>). Stations: BART and Caltrain, from OpenStreetMap.</p>
 
   <h2 id="counties">By county</h2>
+  <p>Measure RTM won a majority in all five counties, {n(TY)} Yes to {n(TN)} No. San Francisco gave it the most support ({f1(C['San Francisco']['pct'])}); Santa Clara the least ({f1(C['Santa Clara']['pct'])}). {len(INC) - len(NO_CITIES)} of {len(INC)} cities voted Yes.</p>
   {county_table()}
 
   <h2 id="region">The region at a glance</h2>
@@ -312,6 +313,8 @@ def methodology_page():
   <p>About half the rebuilt precincts are within 10% of their actual registration. Roughly 8% of registered voters may be in the wrong neighboring precinct. Santa Clara's county and city totals don't depend on these shapes ({f1(sc['pct'])} Yes, {n(sc['yes'])} – {n(sc['no'])}). Its precinct boundaries should be treated as approximate. If the county's consolidation list becomes available, the shapes will be replaced.</p>
   <h2>Cities and water</h2>
   <p>Cities are Census TIGER 2024 incorporated places. Each precinct is assigned to the city covering most of its land, so a city's total can include a few votes from just outside its limits and miss a few from inside. San Mateo County's city totals match the county's own city-level results. San Francisco Bay, the Pacific and larger reservoirs are removed using Census cartographic county outlines and TIGER water polygons.</p>
+  <h2>Stations</h2>
+  <p>BART and Caltrain stations come from OpenStreetMap (© OpenStreetMap contributors), downloaded November 28, 2026: 50 BART and 28 Caltrain stations.</p>
   <h2>Map tiles</h2>
   <p>The interactive map's basemap comes from <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p>
   {small_print()}
@@ -334,6 +337,7 @@ def main():
     (OUT / "data").mkdir(parents=True)
     for k in ("precincts", "cities", "counties"):
         shutil.copy(BUILD / f"{k}.geojson", OUT / "data" / f"{k}.json")
+    shutil.copy(BUILD / "stations.geojson", OUT / "data" / "stations.json")  # made by pipeline/render.py
     (OUT / "maps").mkdir()
     for f in MAPFILES.values():
         shutil.copy(BUILD / f, OUT / "maps" / f)
