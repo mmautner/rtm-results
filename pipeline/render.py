@@ -96,6 +96,7 @@ for (c, n), v in agg.items():
     if n != "Unincorporated": cityv[n].update(v)
 
 tr = Transformer.from_crs("EPSG:4326", "EPSG:2227", always_xy=True)
+def proj_ll(g): return transform(lambda x, y, z=None: tr.transform(x, y), g)
 def stations():
     """BART and Caltrain stations from OpenStreetMap (data/raw/transit/stations_osm.json, Overpass API, Nov 28 2026).
     One point per system and station name; nodes of the same station within 400 m are averaged."""
@@ -189,13 +190,23 @@ region_frame(ax); county_labels(ax); draw_rail(ax, lw=1.0); draw_stations(ax)
 legend(ax, "lower left", extra=[Patch(facecolor=EMPTY, edgecolor=EDGE, lw=.5, label="No votes cast"),
        Line2D([0], [0], color=FG, lw=1.3, label="County line"), *station_handles()])
 save(fig, "map_region_precincts.png")
-# the same map with no text, for the link preview image (site/og/make_og.py)
-fig, ax = plt.subplots(figsize=(9.5, 11))
+# Link preview image (site/og/make_og.py): the precinct map alone, full bleed at 1200x630 on a dark ground with water
+# and neighboring land, so the Bay reads as the Bay. No text: Slack, Bluesky and iMessage print the page title and
+# description beside the image, and Slack's desktop card crops it to a centered square, which this framing survives.
+import json as _json
+from shapely.geometry import shape as _shape
+OG_W, OG_H = 1200, 630
+WATER, LAND, LAND_EDGE = "#1d2830", "#2c2925", "#3d3833"
+ctx = [proj_ll(_shape(f["geometry"]).buffer(0)) for f in _json.load(open(FPath(R) / "data/raw/tiger/context_counties.geojson"))["features"]]  # already shoreline-clipped
+fig = plt.figure(figsize=(OG_W / 100, OG_H / 100), dpi=100)
+ax = fig.add_axes([0, 0, 1, 1]); ax.set_facecolor(WATER)
+for g in ctx: draw(ax, g.simplify(120), facecolor=LAND, edgecolor=LAND_EDGE, lw=.6, zorder=1)
 for p in prec:
-    draw(ax, opened(p["land"], 120).simplify(70), facecolor=binof(p["pct"]), edgecolor=EDGE, lw=.12, zorder=2)
-for k, g in counties.items(): draw(ax, g.simplify(80), facecolor="none", edgecolor=FG, lw=1.3, zorder=4)
-ax.set_xlim(rb[0] - 2000, rb[2] + 2000); ax.set_ylim(rb[1] - 2000, rb[3] + 2000); ax.set_aspect("equal"); ax.axis("off")
-save(fig, "map_region_og.png")
+    draw(ax, opened(p["land"], 120).simplify(70), facecolor=binof(p["pct"]), edgecolor="#1a1714", lw=.1, zorder=2)
+for k, g in counties.items(): draw(ax, g.simplify(80), facecolor="none", edgecolor="#f1efe9", lw=.9, zorder=4)
+cy = (rb[1] + rb[3]) / 2; h = (rb[3] - rb[1]) * 1.06; w = h * OG_W / OG_H; cx = (rb[0] + rb[2]) / 2
+ax.set_xlim(cx - w / 2, cx + w / 2); ax.set_ylim(cy - h / 2, cy + h / 2); ax.set_aspect("auto"); ax.axis("off")
+fig.savefig(OUT + "og_map.png", dpi=100, facecolor=WATER); plt.close(fig)
 
 # ---------- 2. Region city map ----------
 fig, ax = plt.subplots(figsize=(9.5, 11))

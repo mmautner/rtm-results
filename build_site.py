@@ -40,7 +40,8 @@ MAPFILES = {"region_precincts": "map_region_precincts.png", "region_cities": "ma
 
 def version():
     h = hashlib.sha256()
-    for p in sorted([*(SITE / "static").iterdir(), BUILD / "pagedata.json", BUILD / "precincts.geojson", BUILD / "stations.geojson", BUILD / "lines.geojson", SITE / "config.json"]):
+    for p in sorted([*(SITE / "static").iterdir(), BUILD / "pagedata.json", BUILD / "precincts.geojson", BUILD / "stations.geojson", BUILD / "lines.geojson",
+                     BUILD / "og_map.png", ROOT / "build_site.py", SITE / "config.json"]):
         h.update(p.read_bytes())
     return h.hexdigest()[:10]
 
@@ -241,8 +242,9 @@ def index_page():
     uninc = sorted([c for c in CITIES if c.get("uninc")], key=lambda c: -c["pct"])
     opts = "".join(f'<option value="{k}">{k} ({f1(C[k]["pct"])})</option>' for k in ORDER)
     title = "How the Bay Area voted on Measure RTM"
-    desc = (f"Precinct-by-precinct results of the 2026 Regional Transit Measure in San Francisco, San Mateo, Santa Clara, "
-            f"Alameda and Contra Costa counties: {f1(TP)} Yes overall.")
+    # Shown beside the preview image in Slack, Bluesky and iMessage cards, so it carries the hook; the image carries no text.
+    desc = (f"Find your neighborhood on a map of every precinct in San Francisco, San Mateo, Santa Clara, Alameda and "
+            f"Contra Costa counties. Measure RTM passed with {f1(TP)} Yes.")
     return head(title, desc, BASE, ("map.js", "table.js")) + f"""
 <article class="rt">
   <span class="rt-eyebrow">Nov 3, 2026 · {e(COUNT_LINE)}</span>
