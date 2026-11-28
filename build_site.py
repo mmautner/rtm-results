@@ -40,7 +40,7 @@ MAPFILES = {"region_precincts": "map_region_precincts.png", "region_cities": "ma
 
 def version():
     h = hashlib.sha256()
-    for p in sorted([*(SITE / "static").iterdir(), BUILD / "pagedata.json", BUILD / "precincts.geojson", BUILD / "stations.geojson", SITE / "config.json"]):
+    for p in sorted([*(SITE / "static").iterdir(), BUILD / "pagedata.json", BUILD / "precincts.geojson", BUILD / "stations.geojson", BUILD / "lines.geojson", SITE / "config.json"]):
         h.update(p.read_bytes())
     return h.hexdigest()[:10]
 
@@ -103,7 +103,8 @@ def analytics():
 def head(title, description, path, scripts=()):
     page_url = f"{CFG['site_url']}{path}"
     scripts = ("analytics.js", *scripts)
-    img = f"{CFG['site_url']}{BASE}og/index.png"  # rendered by site/og/make_og.py
+    # rendered by site/og/make_og.py; versioned so link unfurlers (Slack, iMessage) fetch it fresh after each deploy
+    img = f"{CFG['site_url']}{BASE}og/index.png?v={VER}"
     js = "\n".join(f'  <script defer src="{BASE}static/{s}?v={VER}"></script>' for s in scripts)
     return f"""<!DOCTYPE html>
 <html lang="en" data-base="{BASE}" data-version="{VER}">
@@ -120,10 +121,14 @@ def head(title, description, path, scripts=()):
   <meta property="og:description" content="{e(description)}">
   <meta property="og:url" content="{e(page_url)}">
   <meta property="og:image" content="{e(img)}">
+  <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{e(description)}">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{e(title)}">
+  <meta name="twitter:description" content="{e(description)}">
+  <meta name="twitter:image" content="{e(img)}">
   {analytics()}
   <link rel="icon" href="/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -157,7 +162,7 @@ def small_print():
 
 BINS = [("rt-k6", "70% or more"), ("rt-k5", "65–70%"), ("rt-k4", "60–65%"), ("rt-k3", "55–60%"), ("rt-k2", "50–55%"),
         ("rt-k1", "45–50% (No)"), ("rt-k0", "Under 45% (No)"), ("rt-kx", "No votes cast"),
-        ("rt-st rt-st-bart", "BART station"), ("rt-st rt-st-cal", "Caltrain station")]
+        ("rt-st rt-st-bart", "BART line and stations"), ("rt-st rt-st-cal", "Caltrain line and stations")]
 
 
 def legend():
@@ -248,10 +253,10 @@ def index_page():
     <div class="rt-seg" role="group" aria-label="Show"><button type="button" class="rt-btn rt-btn-2" id="rt-show-p" aria-pressed="true">Precincts</button><button type="button" class="rt-btn rt-btn-2" id="rt-show-c" aria-pressed="false">Cities</button></div>
     <label class="rt-select"><span class="rt-vh">Zoom to</span><select id="rt-county"><option value="all">All five counties ({f1(TP)})</option>{opts}</select></label>
   </div>
-  <div id="rt-map" class="rt-map" role="region" aria-label="Map of RTM results by precinct" data-precincts="{BASE}data/precincts.json?v={VER}" data-cities="{BASE}data/cities.json?v={VER}" data-counties="{BASE}data/counties.json?v={VER}" data-stations="{BASE}data/stations.json?v={VER}"></div>
+  <div id="rt-map" class="rt-map" role="region" aria-label="Map of RTM results by precinct" data-precincts="{BASE}data/precincts.json?v={VER}" data-cities="{BASE}data/cities.json?v={VER}" data-counties="{BASE}data/counties.json?v={VER}" data-stations="{BASE}data/stations.json?v={VER}" data-lines="{BASE}data/lines.json?v={VER}"></div>
   <div id="rt-info" class="rt-info" role="status" aria-live="polite"><span class="rt-meta">Tap a precinct to see its results.</span></div>
   {legend()}
-  <p class="rt-meta">Santa Clara precinct shapes are approximate (<a href="{BASE}methodology/#santa-clara">why</a>). Stations: BART and Caltrain, from OpenStreetMap.</p>
+  <p class="rt-meta">Santa Clara precinct shapes are approximate (<a href="{BASE}methodology/#santa-clara">why</a>). BART and Caltrain lines and stations from OpenStreetMap.</p>
 
   <h2 id="counties">By county</h2>
   <p>Measure RTM won a majority in all five counties, {n(TY)} Yes to {n(TN)} No. San Francisco gave it the most support ({f1(C['San Francisco']['pct'])}); Santa Clara the least ({f1(C['Santa Clara']['pct'])}). {len(INC) - len(NO_CITIES)} of {len(INC)} cities voted Yes.</p>
@@ -313,8 +318,8 @@ def methodology_page():
   <p>About half the rebuilt precincts are within 10% of their actual registration. Roughly 8% of registered voters may be in the wrong neighboring precinct. Santa Clara's county and city totals don't depend on these shapes ({f1(sc['pct'])} Yes, {n(sc['yes'])} – {n(sc['no'])}). Its precinct boundaries should be treated as approximate. If the county's consolidation list becomes available, the shapes will be replaced.</p>
   <h2>Cities and water</h2>
   <p>Cities are Census TIGER 2024 incorporated places. Each precinct is assigned to the city covering most of its land, so a city's total can include a few votes from just outside its limits and miss a few from inside. San Mateo County's city totals match the county's own city-level results. San Francisco Bay, the Pacific and larger reservoirs are removed using Census cartographic county outlines and TIGER water polygons.</p>
-  <h2>Stations</h2>
-  <p>BART and Caltrain stations come from OpenStreetMap (© OpenStreetMap contributors), downloaded November 28, 2026: 50 BART and 28 Caltrain stations.</p>
+  <h2>Rail lines and stations</h2>
+  <p>BART and Caltrain lines and stations come from OpenStreetMap (© OpenStreetMap contributors), downloaded November 28, 2026: 50 BART and 28 Caltrain stations, and the track of each system's routes.</p>
   <h2>Map tiles</h2>
   <p>The interactive map's basemap comes from <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p>
   {small_print()}
@@ -338,6 +343,7 @@ def main():
     for k in ("precincts", "cities", "counties"):
         shutil.copy(BUILD / f"{k}.geojson", OUT / "data" / f"{k}.json")
     shutil.copy(BUILD / "stations.geojson", OUT / "data" / "stations.json")  # made by pipeline/render.py
+    shutil.copy(BUILD / "lines.geojson", OUT / "data" / "lines.json")
     (OUT / "maps").mkdir()
     for f in MAPFILES.values():
         shutil.copy(BUILD / f, OUT / "maps" / f)

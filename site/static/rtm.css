@@ -83,8 +83,10 @@ header nav a { font-size: 16px; color: var(--text-2); text-decoration: none; }
 .rt-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .rt-chip { display: inline-block; width: 14px; height: 11px; border-radius: 2px; border: 1px solid rgba(0,0,0,.25); }
 .rt-k6 { background: var(--k6); } .rt-k5 { background: var(--k5); } .rt-k4 { background: var(--k4); } .rt-k3 { background: var(--k3); }
-.rt-st { width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 2.5px solid var(--st-bart); }
-.rt-st-cal { border-color: var(--st-cal); }
+.rt-st { position: relative; width: 26px; height: 11px; border: 0; background: none; }
+.rt-st::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 3px; background: var(--st-bart); }
+.rt-st::after { content: ""; position: absolute; left: 7px; top: 0; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 2.5px solid var(--st-bart); }
+.rt-st-cal::before { background: var(--st-cal); } .rt-st-cal::after { border-color: var(--st-cal); }
 .rt-k2 { background: var(--k2); } .rt-k1 { background: var(--k1); } .rt-k0 { background: var(--k0); } .rt-kx { background: var(--kx); }
 
 .rt-fig { margin: 12px 0; background: #fff; border-radius: var(--radius-md); padding: 10px; border: 1px solid var(--hairline); }

@@ -118,6 +118,44 @@ def stations():
 
 
 
+
+def rail_lines():
+    """BART track from OpenStreetMap (data/raw/transit/lines_bart.json, Overpass API: the ways of BART's route relations)
+    and Caltrain route shapes from its GTFS feed. Returns {system: shapely geometry in EPSG:2227}, merged and simplified."""
+    from shapely.geometry import LineString
+    from shapely.ops import linemerge
+    out = {}
+    import csv as _csv
+    T = FPath(R) / "data/raw/transit"
+    for sys_ in ("BART", "Caltrain"):
+        segs = []
+        if sys_ == "BART":
+            for el in json.loads((T / "lines_bart.json").read_text())["elements"]:
+                pts = [tr.transform(q["lon"], q["lat"]) for q in el.get("geometry", [])]
+                if len(pts) > 1: segs.append(LineString(pts))
+        else:
+            # Caltrain: route shapes from the agency's GTFS feed (caltrain_gtfs/, Trillium, Nov 13 2026). OpenStreetMap's
+            # Overpass servers timed out on the Caltrain query; the GTFS shapes follow the same track.
+            train_routes = {r["route_id"] for r in _csv.DictReader(open(T / "caltrain_gtfs/routes.txt")) if r["route_type"] == "2"}
+            shape_ids = {t["shape_id"] for t in _csv.DictReader(open(T / "caltrain_gtfs/trips.txt")) if t["route_id"] in train_routes}
+            pts = collections.defaultdict(list)
+            for r in _csv.DictReader(open(T / "caltrain_gtfs/shapes.txt")):
+                if r["shape_id"] in shape_ids: pts[r["shape_id"]].append((int(r["shape_pt_sequence"]), float(r["shape_pt_lon"]), float(r["shape_pt_lat"])))
+            for sid, ps in pts.items():
+                ps.sort(); segs.append(LineString([tr.transform(x, y) for _, x, y in ps]))
+        # double track sits a few feet apart, which reads as one line at these scales
+        out[sys_] = linemerge(unary_union(segs)).simplify(25)
+    return out
+RAIL = rail_lines()
+RAIL_COLOR = {"BART": "#3a3f44", "Caltrain": "#d0262f"}
+def draw_rail(ax, lw=1.2, within=None):
+    for sys_, g in RAIL.items():
+        gg = g.intersection(within) if within is not None else g
+        for ln in getattr(gg, "geoms", [gg]):
+            if ln.is_empty or ln.geom_type != "LineString": continue
+            x, y = ln.xy
+            ax.plot(x, y, color="white", lw=lw + 1.6, solid_capstyle="round", zorder=6)
+            ax.plot(x, y, color=RAIL_COLOR[sys_], lw=lw, solid_capstyle="round", zorder=6.5)
 STATIONS = stations()
 json.dump(STATIONS, open(OUT + "stations.geojson", "w"), separators=(",", ":"))
 ST_COLOR = {"BART": "#111111", "Caltrain": "#d0262f"}
@@ -128,7 +166,8 @@ def draw_stations(ax, ms=3.2, mew=1.1, within=None):
         if within is not None and not within.contains(Point(x, y)): continue
         ax.plot(x, y, "o", ms=ms, mfc="white", mec=ST_COLOR[sys_], mew=mew, zorder=7)  # under the city labels, whose thin halo leaves the ring visible
 def station_handles(ms=6):
-    return [Line2D([0], [0], ls="", marker="o", ms=ms, mfc="white", mec=ST_COLOR[k], mew=1.6, label=f"{k} station") for k in ("BART", "Caltrain")]
+    return [Line2D([0], [0], color=RAIL_COLOR[k] if k in RAIL else "none", lw=1.6, marker="o", ms=ms, mfc="white", mec=ST_COLOR[k], mew=1.6,
+                   label=f"{k} line and stations" if k in RAIL else f"{k} station") for k in ("BART", "Caltrain")]
 
 # ---------- 1. Region precinct map ----------
 rb = region.bounds; pad = 6000
@@ -146,7 +185,7 @@ def county_labels(ax, with_pct=True):
 fig, ax = plt.subplots(figsize=(9.5, 11))
 for p in prec:
     draw(ax, opened(p["land"], 120).simplify(70), facecolor=binof(p["pct"]), edgecolor=EDGE, lw=.12, zorder=2)
-region_frame(ax); county_labels(ax); draw_stations(ax)
+region_frame(ax); county_labels(ax); draw_rail(ax, lw=1.0); draw_stations(ax)
 legend(ax, "lower left", extra=[Patch(facecolor=EMPTY, edgecolor=EDGE, lw=.5, label="No votes cast"),
        Line2D([0], [0], color=FG, lw=1.3, label="County line"), *station_handles()])
 save(fig, "map_region_precincts.png")
@@ -170,7 +209,7 @@ BIG = [n for n in sorted(cityv, key=lambda n: -(cityv[n]["yes"] + cityv[n]["no"]
 for n in BIG:
     big = max(polys(place_geo[n]), key=lambda q: q.area); pt = big.representative_point()
     label(ax, pt.x, pt.y - (0 if n not in CLAB else 9000), f"{n}\n{pct(cityv[n]['yes'], cityv[n]['no']):.0f}%", fs=7.2)
-draw_stations(ax)
+draw_rail(ax, lw=1.0); draw_stations(ax)
 legend(ax, "lower left", extra=[Patch(facecolor="#f4f5f6", edgecolor="#a9b1b9", hatch="////", label="Unincorporated"), *station_handles()])
 save(fig, "map_region_cities.png")
 
@@ -224,6 +263,7 @@ for cname, labs in LABELS.items():
     ax.set_xlim(win.bounds[0], win.bounds[2]); ax.set_ylim(win.bounds[1], win.bounds[3]); ax.set_aspect("equal"); ax.axis("off")
     extra = [Patch(facecolor=EMPTY, edgecolor=EDGE, lw=.5, label="No votes cast")]
     if cname != "San Francisco": extra.append(Line2D([0], [0], color=FG, lw=1.0, label="City limits"))
+    draw_rail(ax, lw=1.8 if cname == "San Francisco" else 1.4, within=win)
     draw_stations(ax, ms=5.5 if cname == "San Francisco" else 4.6, mew=1.6, within=cg.buffer(1500))  # this county's stations only
     extra += station_handles()
     if cname in ("San Francisco", "Contra Costa"): legend(ax, "center left", extra=extra, bbox_to_anchor=(1.0, .4))
@@ -270,6 +310,8 @@ for (c, n), v in agg.items():
     ug = counties[c].difference(unary_union([g for nn, g in place_geo.items()]))
     cf.append(dict(type="Feature", properties=dict(name=f"Unincorporated {c}", c=c, y=v["yes"], n=v["no"], u=1), geometry=mapping(ll(opened(ug), 60))))
 json.dump(dict(type="FeatureCollection", features=cf), open(OUT + "cities.geojson", "w"), separators=(",", ":"))
+json.dump(dict(type="FeatureCollection", features=[dict(type="Feature", properties=dict(sys=k), geometry=mapping(ll(g, 30))) for k, g in RAIL.items()]),
+          open(OUT + "lines.geojson", "w"), separators=(",", ":"))
 json.dump(dict(type="FeatureCollection", features=[dict(type="Feature", properties=dict(name=k), geometry=mapping(ll(g, 60))) for k, g in counties.items()]),
           open(OUT + "counties.geojson", "w"), separators=(",", ":"))
 print("done")

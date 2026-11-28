@@ -43,7 +43,7 @@
   js.src = "https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js";
   const fail = () => { el.innerHTML = '<p class="rt-meta" style="padding:12px">The map didn\'t load. County and city results are listed below.</p>'; };
   js.onerror = fail;
-  js.onload = () => Promise.all([get(el.dataset.precincts), get(el.dataset.cities), get(el.dataset.counties), get(el.dataset.stations)]).then(([P, CI, CO, ST]) => {
+  js.onload = () => Promise.all([get(el.dataset.precincts), get(el.dataset.cities), get(el.dataset.counties), get(el.dataset.stations), get(el.dataset.lines)]).then(([P, CI, CO, ST, LN]) => {
     let bbox = [180, 90, -180, -90];
     const walk = (c) => typeof c[0] === "number" ? (bbox = [Math.min(bbox[0], c[0]), Math.min(bbox[1], c[1]), Math.max(bbox[2], c[0]), Math.max(bbox[3], c[1])]) : c.forEach(walk);
     CO.features.forEach((f) => walk(f.geometry.coordinates));
@@ -82,9 +82,14 @@
                    "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.5, id === "p" ? 0.4 : 0.8] } }, firstLabel);
       }
       m.addLayer({ id: "co-line", type: "line", source: "co", paint: { "line-color": cssVar("--text"), "line-width": 2, "line-opacity": 0.85 } }, firstLabel);
-      // BART and Caltrain stations, on top of everything (labels from zoom 10.5)
-      m.addSource("st", { type: "geojson", data: ST });
+      // BART and Caltrain lines and stations, on top of everything (station labels from zoom 10.5)
       const sysColor = ["match", ["get", "sys"], "BART", cssVar("--st-bart"), cssVar("--st-cal")];
+      m.addSource("ln", { type: "geojson", data: LN });
+      m.addLayer({ id: "ln-casing", type: "line", source: "ln", layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": cssVar("--bg"), "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 13, 5.5], "line-opacity": 0.8 } });
+      m.addLayer({ id: "ln", type: "line", source: "ln", layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": sysColor, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.2, 13, 3] } });
+      m.addSource("st", { type: "geojson", data: ST });
       m.addLayer({ id: "st-dot", type: "circle", source: "st", paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12, 5, 15, 7],
         "circle-color": "#ffffff", "circle-stroke-color": sysColor,
