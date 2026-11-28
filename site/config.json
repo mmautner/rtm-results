@@ -1,0 +1,13 @@
+{
+  "site_url": "https://maxmautner.com",
+  "base": "/rtm-results/",
+  "site_css": "/assets/css/site.css",
+  "repo_url": "https://github.com/mmautner/rtm-results",
+  "contact_email": "movesanmateo@gmail.com",
+  "s3_bucket": "maxmautner.com",
+  "cloudfront_distribution_id": "EXXGWO0M0CEXA",
+  "updated": "2026-11-28",
+  "counts_as_of": {"San Mateo": "2026-11-23", "San Francisco": "2026-11-23", "Alameda": "2026-11-25", "Contra Costa": "2026-11-25", "Santa Clara": "2026-11-25"},
+  "certified": false,
+  "google_analytics_key": "G-P740XBJCNP"
+}
