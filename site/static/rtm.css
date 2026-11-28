@@ -109,3 +109,13 @@ header nav a { font-size: 16px; color: var(--text-2); text-decoration: none; }
 .rt-foot { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 14px; color: var(--text-3); }
 .rt-foot p { margin: 0 0 8px; }
 .rt-map .maplibregl-ctrl-attrib { font-size: 11px; }
+
+/* Phones (390-430px): the live site stylesheet's header still overflows by a few px here. Same rules as the blog's
+   30rem block in _sass/_main.scss, made more specific so they win over the site stylesheet that loads after this file.
+   Safe to delete once the blog with that block is deployed. */
+@media screen and (max-width: 30rem) {
+  main > header[role="banner"] { flex-wrap: wrap; row-gap: 6px; padding: 12px; }
+  main > header[role="banner"] .site-title { font-size: 13px; letter-spacing: .08em; }
+  main > header[role="banner"] nav a { font-size: 14px; }
+  main > header[role="banner"] nav ul { gap: .6rem; }
+}
