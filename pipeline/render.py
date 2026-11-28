@@ -63,7 +63,20 @@ def opened(g, d=300):
     g = g.buffer(-d).buffer(d)
     keep = [q for q in polys(g) if q.length and 2 * q.area / q.length > 450]
     return MultiPolygon(keep) if keep else g
+# Watermark in the style of the blog's charts (../charts/style.py): the page's short URL, IBM Plex Sans in the charts'
+# grey, bottom right. Sized a step below the charts' (13 pt on 8 in) because it sits on a dense map rather than in a
+# footer; a white outline keeps it legible there.
+WATERMARK = "maxmautner.com/rtm-results"
+from matplotlib import font_manager as _fm
+WM_FONT = FPath(R) / "site/og/fonts/IBMPlexSans.ttf"
+WM_GREY = "#8a8680"
 def save(fig, name):
+    # credit line on every static map, so a screenshot or a reposted PNG still points back to the page
+    for ax in fig.axes[:1]:
+        size = 9.5 * fig.get_figwidth() / 8
+        fp = _fm.FontProperties(fname=str(WM_FONT), size=size) if WM_FONT.exists() else _fm.FontProperties(size=size)
+        t = ax.text(.995, .006, WATERMARK, transform=ax.transAxes, ha="right", va="bottom", fontproperties=fp, color=WM_GREY, zorder=30)
+        t.set_path_effects([pe.withStroke(linewidth=size * .35, foreground="white")])
     fig.savefig(OUT + name, dpi=170, bbox_inches="tight", facecolor="white", pad_inches=.05); plt.close(fig)
 def label(ax, x, y, text, fs=7.6, color=FG, weight="normal", style="normal"):
     t = ax.text(x, y, text, ha="center", va="center", fontsize=fs, color=color, weight=weight, style=style, zorder=8, linespacing=1.05)
@@ -274,7 +287,7 @@ for cname, labs in LABELS.items():
     ax.set_xlim(win.bounds[0], win.bounds[2]); ax.set_ylim(win.bounds[1], win.bounds[3]); ax.set_aspect("equal"); ax.axis("off")
     extra = [Patch(facecolor=EMPTY, edgecolor=EDGE, lw=.5, label="No votes cast")]
     if cname != "San Francisco": extra.append(Line2D([0], [0], color=FG, lw=1.0, label="City limits"))
-    draw_rail(ax, lw=1.8 if cname == "San Francisco" else 1.4, within=win)
+    draw_rail(ax, lw=1.8 if cname == "San Francisco" else 1.4, within=win.intersection(cg.buffer(4000)))  # near this county only, clear of the scale bar
     draw_stations(ax, ms=5.5 if cname == "San Francisco" else 4.6, mew=1.6, within=cg.buffer(1500))  # this county's stations only
     extra += station_handles()
     if cname in ("San Francisco", "Contra Costa"): legend(ax, "center left", extra=extra, bbox_to_anchor=(1.0, .4))
