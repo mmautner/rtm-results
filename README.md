@@ -14,11 +14,15 @@ Everything the site is built from is in `data/raw/`:
 | Contra Costa | `cc/cc_ALL.json`, `cc/cc_summary.json`: Clarity election 127405, `json/ALL.json` and `json/en/summary.json` | `cc/p0.geojson`, `cc/p1000.geojson`: the Elections Division's `Precinct_Boundary` ArcGIS layer |
 | Santa Clara | `scc/detail.xml`: Clarity precinct detail XML (downloaded by hand; the county site blocks scripts) | `swdb/mprec_085_p26_v01.geojson` base precincts, regrouped (see below) |
 
-Also: `tiger/` (Census TIGER 2024 places and water, cartographic county outlines), `swdb/c085_*` (Santa Clara June 2026 registration by base precinct, and base precinct to city).
+Also: `ac/sov_certified.xlsx` (Alameda's certified Statement of Vote, every contest by precinct; the analysis reads its Governor race, since the results-map feed has only RTM and one House race), `tiger/` (Census TIGER 2024 places and water, cartographic county outlines), `swdb/c085_*` (Santa Clara June 2026 registration by base precinct, and base precinct to city).
 
 ### Santa Clara precinct shapes are approximate
 
 Santa Clara reports 708 consolidated precincts but doesn't publish which base precincts make up each one. `pipeline/assemble.py` rebuilds them: each starts from the base precinct whose ID it carries and adds neighboring base precincts in the same city until its June 2026 registration matches the precinct's November registered-voter count. About half land within 10% of their real registration. Vote totals are exact. If the consolidation list turns up, replace that step with a lookup.
+
+## Analysis
+
+`analysis/` joins Census commuting, income and education data, the Governor race and distance to rail onto the precincts, and tests what predicted the vote. See `analysis/README.md`.
 
 ## Rebuilding
 
